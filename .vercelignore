@@ -1,0 +1,7 @@
+.env
+.env*.local
+*.pdf
+uploads
+node_modules
+.next
+.vercel

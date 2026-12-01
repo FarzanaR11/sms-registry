@@ -11,3 +11,5 @@ npm-debug.log*
 
 # Assessment brief is confidential ("Do not distribute")
 *.pdf
+.vercel
+.env*.local

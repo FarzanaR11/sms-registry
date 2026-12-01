@@ -5,7 +5,7 @@ enrolment, fees and payments, assessment submission, and marksheets and results.
 
 **Stack:** Next.js 15 (App Router) · PostgreSQL · Prisma ORM · Tailwind CSS v4 with shadcn/ui-style components · Zod
 
-> ### 🔗 Live demo: **LIVE_URL_PLACEHOLDER**
+> ### 🔗 Live demo: **https://sms-registry-abc-4dd3.vercel.app**
 > No sign-up needed. Choose **Staff** or a **Student** on the first screen. This is a demo environment, so change anything you like;
 > **Reset demo data** in the staff sidebar restores the original dataset.
 
