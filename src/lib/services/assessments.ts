@@ -5,6 +5,7 @@ import { ApiError, notFound } from "../api";
 import {
   ALLOWED_UPLOADS,
   MAX_UPLOAD_BYTES,
+  MAX_UPLOAD_MB,
   canSubmitCoursework,
   decideSubmission,
   detectUploadKind,
@@ -111,7 +112,7 @@ export async function listAssessmentsForStudent(studentId: string) {
 export async function submitAssessment(studentId: string, assessmentId: string, file: File) {
   // 1. Validate the file itself before touching the database or disk.
   if (file.size === 0) throw new ApiError(400, "EMPTY_FILE", "The selected file is empty.");
-  if (file.size > MAX_UPLOAD_BYTES) throw new ApiError(413, "FILE_TOO_LARGE", "Files must be 10 MB or smaller.");
+  if (file.size > MAX_UPLOAD_BYTES) throw new ApiError(413, "FILE_TOO_LARGE", `Files must be ${MAX_UPLOAD_MB} MB or smaller.`);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = detectUploadKind(bytes, file.name);
   if (!kind) {
@@ -140,8 +141,11 @@ export async function submitAssessment(studentId: string, assessmentId: string, 
   if (!precheck.allowed) throw new ApiError(409, precheck.code, precheck.reason);
 
   // 3. Persist the file under a fresh, unguessable name (never the user-supplied name).
-  const storedPath = `${assessmentId}/${studentId}-${randomUUID()}${ALLOWED_UPLOADS[kind].ext}`;
-  await saveFile(storedPath, bytes);
+  const storedPath = await saveFile(
+    `${assessmentId}/${studentId}-${randomUUID()}${ALLOWED_UPLOADS[kind].ext}`,
+    bytes,
+    ALLOWED_UPLOADS[kind].mime,
+  );
 
   // 4. Re-decide inside the transaction with the authoritative server time and row state.
   try {

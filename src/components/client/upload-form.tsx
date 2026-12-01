@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { Button } from "../ui/button";
-import { MAX_UPLOAD_BYTES } from "@/lib/domain/rules";
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_MB } from "@/lib/domain/rules";
 import { callApi } from "./api-client";
 import { FormAlert } from "./form-alert";
 
@@ -19,7 +19,7 @@ export function UploadForm({ assessmentId, isResubmission, pastDeadline }: { ass
     setError(null);
     setSuccess(null);
     if (f && !/\.(pdf|docx)$/i.test(f.name)) return setError("Only PDF or Word (.docx) files are accepted."), setFile(null);
-    if (f && f.size > MAX_UPLOAD_BYTES) return setError("Files must be 10 MB or smaller."), setFile(null);
+    if (f && f.size > MAX_UPLOAD_BYTES) return setError(`Files must be ${MAX_UPLOAD_MB} MB or smaller.`), setFile(null);
     setFile(f);
   }
 
@@ -54,7 +54,7 @@ export function UploadForm({ assessmentId, isResubmission, pastDeadline }: { ass
           <Upload /> {busy ? "Uploading…" : pastDeadline ? "Submit late" : isResubmission ? "Resubmit" : "Submit"}
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">PDF or DOCX, max 10 MB.{isResubmission && !pastDeadline ? " Resubmitting replaces your current file." : ""}</p>
+      <p className="text-xs text-muted-foreground">PDF or DOCX, max {MAX_UPLOAD_MB} MB.{isResubmission && !pastDeadline ? " Resubmitting replaces your current file." : ""}</p>
       <FormAlert error={error} success={success} />
     </form>
   );

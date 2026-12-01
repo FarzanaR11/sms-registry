@@ -5,10 +5,14 @@ enrolment, fees and payments, assessment submission, and marksheets and results.
 
 **Stack:** Next.js 15 (App Router) · PostgreSQL · Prisma ORM · Tailwind CSS v4 with shadcn/ui-style components · Zod
 
+> ### 🔗 Live demo: **LIVE_URL_PLACEHOLDER**
+> No sign-up needed. Choose **Staff** or a **Student** on the first screen. This is a demo environment, so change anything you like;
+> **Reset demo data** in the staff sidebar restores the original dataset.
+
 ---
 
 ## Contents
-1. [Run locally](#run-locally)
+1. [Run locally](#run-locally) · [Deployment](#deployment)
 2. [Environment variables](#environment-variables)
 3. [A 3-minute demo tour](#a-3-minute-demo-tour)
 4. [What changes for the Registry team](#what-changes-for-the-registry-team)
@@ -57,8 +61,11 @@ npm run dev                     # http://localhost:3000
 
 | Variable | Required | Example | Purpose |
 |---|---|---|---|
-| `DATABASE_URL` | ✅ | `postgresql://sms:sms_password@localhost:5432/sms_registry?schema=public` | Prisma connection string |
-| `UPLOAD_DIR` | – | `./uploads` | Where submitted files are stored. Created automatically and git-ignored |
+| `DATABASE_URL` | ✅ | `postgresql://sms:sms_password@localhost:5432/sms_registry?schema=public` | App connection (pooled on Neon) |
+| `DATABASE_URL_UNPOOLED` | ✅ | same as above locally | Direct connection used by `prisma migrate` |
+| `UPLOAD_DIR` | – | `./uploads` | Local file storage for development. Created automatically and git-ignored |
+| `BLOB_READ_WRITE_TOKEN` | hosted | *(set by Vercel)* | When present, submissions are stored in Vercel Blob instead of local disk |
+| `DEMO_MODE` | – | `false` | `true` enables **Load / Reset demo data** (demo deployments only) |
 
 `.env.example` is committed. `.env` is git-ignored and never committed.
 
@@ -113,7 +120,7 @@ overdue balances, upcoming deadlines and late submissions.
 - **After the deadline, existing submission:** **rejected**. Otherwise a student could submit on time, quietly replace the work later and keep the on-time flag.
 - Staff can **close** an assessment (for example once marking starts) to stop all further submissions.
 - Lateness is decided once, on the server, inside the same transaction as the write, and stored. It's never calculated in the browser.
-- File validation checks the extension, the **signature bytes** (`%PDF-`, or a ZIP containing `word/document.xml`) and a 10 MB limit. Files are stored under random names (never the uploaded name), with path-traversal protection. Downloads send `Content-Disposition: attachment` and `nosniff`.
+- File validation checks the extension, the **signature bytes** (`%PDF-`, or a ZIP containing `word/document.xml`) and a 4 MB limit (see *Deployment trade-offs*). Files are stored under random names (never the uploaded name), with path-traversal protection. Downloads send `Content-Disposition: attachment` and `nosniff`.
 - Concurrent uploads: the DB unique constraint plus a re-check inside the transaction. The orphaned file is cleaned up.
 - A student can only submit to assessments on their own programme.
 
@@ -220,12 +227,27 @@ I built this with **Claude Code** (Anthropic's agentic coding CLI) as a pair pro
 
 **What I verified myself:** <!-- e.g. ran the seed, clicked through each flow, tried the edge cases in the demo tour, read the schema line by line -->
 
+## Deployment
+
+The live demo runs on **Vercel** (Next.js), **Neon** (serverless PostgreSQL) and **Vercel Blob** (submitted files).
+
+1. Import the GitHub repo into Vercel.
+2. In the Vercel project, open **Storage** and connect a **Neon** database (this sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`) and a **Blob** store (this sets `BLOB_READ_WRITE_TOKEN`).
+3. Add the environment variable `DEMO_MODE=true`, then deploy.
+4. The `vercel-build` script runs `prisma migrate deploy` before `next build`, so the schema is applied on every deploy.
+5. Open the site and click **Load demo data**. This works only while the database is empty; after that, only staff can reset.
+
+**Deployment trade-offs (deliberate):**
+- **Uploads are capped at 4 MB.** Vercel serverless functions reject request bodies over 4.5 MB. Written coursework fits comfortably. For large media, the next step is direct browser-to-Blob uploads with server-issued tokens, validated after upload.
+- **Blob objects use unguessable URLs** and are never sent to the browser. Every download is streamed through the role-checked API route.
+- **Reset is opt-in** (`DEMO_MODE=true`) and doesn't exist in a normal deployment.
+
 ## What I'd do next
 
 - **Real authentication** (NextAuth/Auth.js with institutional SSO). Only `getSession()` changes.
 - **Audit log** for payments, status changes, grade edits and publication (who and when). Essential for a Registry.
 - **Scale balances** with a Postgres view or materialised summary once there are tens of thousands of students. Today the balance is calculated in the app, which is correct but O(n) per list.
-- **Object storage** (S3/R2) with signed URLs, plus virus scanning on upload.
+- **Direct-to-storage uploads** (signed upload tokens) to lift the 4 MB limit, plus virus scanning on upload.
 - **Instalment plans** (multiple due dates per session), refunds and payment reversal rather than deletion.
 - **Bulk operations:** CSV import of students, bulk publish by programme, and a marksheet export.
 - **Per-module classification** and weighted assessment components.

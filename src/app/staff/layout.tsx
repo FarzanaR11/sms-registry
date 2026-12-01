@@ -3,6 +3,8 @@ import { BookOpenCheck, LayoutDashboard, Users, Wallet, ClipboardList } from "lu
 import { getSession } from "@/lib/session";
 import { NavLink } from "@/components/shell/nav-link";
 import { SignOutButton } from "@/components/client/role-switcher";
+import { DemoResetButton } from "@/components/client/demo-reset";
+import { isDemoMode } from "@/lib/demo/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           <NavLink href="/staff/assessments"><ClipboardList /> Assessments</NavLink>
           <NavLink href="/staff/results"><BookOpenCheck /> Results</NavLink>
         </nav>
-        <div className="mt-auto border-t border-border pt-3"><SignOutButton /></div>
+        <div className="mt-auto space-y-1 border-t border-border pt-3">{isDemoMode() && <DemoResetButton />}<SignOutButton /></div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-border bg-card px-4 py-2 md:hidden">

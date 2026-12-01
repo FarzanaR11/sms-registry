@@ -233,7 +233,12 @@ export function decideSubmission(input: {
   return { allowed: true, isLate: pastDeadline, isResubmission: input.hasExistingSubmission };
 }
 
-export const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+/**
+ * 4 MB: the hosting platform (Vercel serverless) rejects request bodies over 4.5 MB, and multipart
+ * overhead must fit too. Ample for written coursework; larger media would use direct-to-storage uploads.
+ */
+export const MAX_UPLOAD_MB = 4;
+export const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
 
 export const ALLOWED_UPLOADS = {
   pdf: { mime: "application/pdf", ext: ".pdf" },
