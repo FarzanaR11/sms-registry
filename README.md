@@ -6,6 +6,7 @@ enrolment, fees and payments, assessment submission, and marksheets and results.
 **Stack:** Next.js 15 (App Router) · PostgreSQL · Prisma ORM · Tailwind CSS v4 with shadcn/ui-style components · Zod
 
 > ### 🔗 Live demo: **https://sms-registry-abc-4dd3.vercel.app**
+> Deployed and ready to test. Follow the step-by-step [Testing guide](#testing-guide-user-manual) below.
 > No sign-up needed. Choose **Staff** or a **Student** on the first screen. This is a demo environment, so change anything you like;
 > **Reset demo data** in the staff sidebar restores the original dataset.
 
@@ -14,7 +15,7 @@ enrolment, fees and payments, assessment submission, and marksheets and results.
 ## Contents
 1. [Run locally](#run-locally) · [Deployment](#deployment)
 2. [Environment variables](#environment-variables)
-3. [A 3-minute demo tour](#a-3-minute-demo-tour)
+3. [Testing guide (user manual)](#testing-guide-user-manual)
 4. [What changes for the Registry team](#what-changes-for-the-registry-team)
 5. [Edge cases handled](#edge-cases-handled)
 6. [Data model decisions](#data-model-decisions)
@@ -69,20 +70,59 @@ npm run dev                     # http://localhost:3000
 
 `.env.example` is committed. `.env` is git-ignored and never committed.
 
-## A 3-minute demo tour
+## Testing guide (user manual)
 
-The seed calculates every date **relative to the day you run it**, so the demo always shows real
-overdue balances, upcoming deadlines and late submissions.
+> **The live demo is deployed at https://sms-registry-abc-4dd3.vercel.app**
+> Hosted on Vercel (Singapore), with a Neon Postgres database and uploaded files stored in Vercel Blob.
+> No account is needed. Every check below has been run against this live URL.
 
-1. Open **http://localhost:3000** and choose **Continue as Staff**.
-2. **Dashboard:** overdue balances (Tanvir 45 days, Farhan 75 days and deferred, Mehnaz withdrawn but still owing, Rafiq 10 days), deadlines this week, recent late submissions, and the marking/publication backlog.
-3. **Students:** search "nus" or "SMS-2026", or filter by programme or status. The filters are stored in the URL, so you can share a filtered list.
-4. **Enrol student:** the Student ID is issued automatically and the programme fee is charged. Try a duplicate email or an under-age date of birth.
-5. Open **Tanvir Hasan**, then **Record payment** and watch the balance and overdue status update. Try re-using reference `TRX-1001` and it's rejected.
-6. **Assessments → Coursework 1:** on-time and late badges, attempt counts, file downloads and inline marking. Type `65` and the classification appears. Change a mark for Ayesha (published) and you get a warning.
-7. **Results:** publish or withhold per student, with fee status shown alongside.
-8. **Switch role → Student → Nusrat Jahan:** "Results not yet released", plus a fee that's outstanding but **not** overdue. Try uploading a renamed `.txt` as `.pdf` and it's rejected.
-9. As **Ayesha Rahman:** the published marksheet, and the ER report can be resubmitted because its deadline hasn't passed.
+**Before you start**
+- The demo data uses dates **relative to today**, so you always see real overdue fees, upcoming deadlines and late submissions.
+- Change anything you like. **Reset demo data** (staff sidebar) restores the original 10 students in a few seconds.
+- **Switch role** (top right) takes you back to the start screen so you can sign in as someone else.
+- The role toggle stands in for real login, as the brief allows. Access rules are still enforced **on the server**: a student can only ever see their own record.
+
+### Part A: as Registry staff
+On the start screen, click **Continue as Staff**.
+
+| # | Where | What to do | What you should see |
+|---|---|---|---|
+| 1 | **Dashboard** | Just look | Overdue fees (e.g. Tanvir, Farhan, Rafiq, Mehnaz), deadlines this week, recent late submissions, and work waiting to be marked or published |
+| 2 | **Students** | Type `nus` in search, then filter by **Status → Withdrawn** | The list narrows instantly. The filters stay in the URL, so the filtered list can be shared |
+| 3 | **Students → Enrol student** | Fill in the form and save | A Student ID such as `SMS-2026-0011` is issued automatically and the programme's tuition fee is charged |
+| 4 | Same form | Re-use an existing email, or enter a date of birth from last year | Clear field-level errors. Nothing is saved |
+| 5 | **Students → Tanvir Hasan** | **Record payment** of part of the balance with a new reference | The balance updates immediately. The overdue amount shrinks first (oldest debt is cleared first) |
+| 6 | Same screen | Record another payment with reference `TRX-1001` | Rejected: that receipt was already recorded |
+| 7 | Same screen | Change **Enrolment status** to *Deferred* | The status changes. History, fees and grades are kept (students are never deleted) |
+| 8 | **Fees** | Look at the list | Every account with charged / paid / balance and *Overdue*, *Outstanding*, *Paid* or *In credit* status |
+| 9 | **Assessments → New assessment** | Create one with a deadline in the past | Rejected: deadlines must be in the future |
+| 10 | **Assessments → Coursework 1: Algorithms Portfolio** | Look at the roster | *On time* and *Late* badges, attempt numbers, and downloadable files |
+| 11 | Same roster | Type a mark such as `65` in an empty cell, then try `101` | `65` saves and shows **Merit**. `101` is refused (marks must be 0–100) |
+| 12 | **Results** | Click **Publish** for Nusrat Jahan, then **Withhold** for her again | The student can see her results only while they are published. Publishing someone with an overdue fee asks you to confirm first |
+
+**Grade bands:** Fail < 40 · Pass 40–59 · Merit 60–69 · Distinction 70–100.
+
+### Part B: as a student
+Click **Switch role**, choose a student under **Act as**, then click **Continue as Student**.
+
+| # | Student | What to do | What you should see |
+|---|---|---|---|
+| 13 | **Ayesha Rahman** | Open **Results** | Her published marksheet, with marks and classifications |
+| 14 | Ayesha | **Assessments → ER Modelling Report → Resubmit** with any PDF | Accepted. The attempt number increases and the old file is replaced (the deadline hasn't passed yet) |
+| 15 | **Nusrat Jahan** | Open **Results** | "Results not yet released". Her marks exist but are withheld, and the server never sends them |
+| 16 | Nusrat | Open **Fees** | A balance that is *outstanding* but **not overdue** (due date still ahead) |
+| 17 | Nusrat | **Assessments → ER Modelling Report**: upload a `.txt` renamed to `.pdf`, or a file over 4 MB | Rejected. Files are checked by their real content, not their name |
+| 18 | **Tanvir Hasan** | Open **Results** | Withheld (outstanding tuition) |
+| 19 | **Farhan Ahmed** (deferred) | Open **Assessments** | Submission is blocked because the student is not currently enrolled |
+| 20 | Ayesha | **Assessments → Coursework 1** (deadline passed, already submitted) | Resubmission is refused: after the deadline, the existing submission stands |
+| 21 | **Late upload** | As staff, create an assessment for *CSE101* with a deadline 2 minutes from now. After it passes, act as **Arif Mahmud** and upload a PDF | **Submit late** is offered. The upload is accepted and flagged *Late* on the staff roster |
+
+Then **Switch role → Continue as Staff** and check that the uploads you made appear on the assessment roster, with the right *Late* or *On time* badge.
+
+### Part C: for developers (optional)
+- `GET /api/students` without choosing a role returns **403**. As a student, `GET /api/students/<another id>/results` is also **403**.
+- See the [API reference](#api-reference) for every endpoint and its error format.
+- The same 83-check end-to-end script and 18 unit tests (`npm test`) pass both locally and against the live URL.
 
 ## What changes for the Registry team
 
