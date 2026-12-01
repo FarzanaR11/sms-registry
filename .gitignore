@@ -1,0 +1,13 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+.env
+.env.local
+uploads/
+.DS_Store
+npm-debug.log*
+
+# Assessment brief is confidential ("Do not distribute")
+*.pdf

@@ -1,0 +1,196 @@
+// Student Management System — Registry Module
+//
+// Design principles (see README "Data model decisions"):
+//  * Nothing a Registry team must account for is ever hard-deleted. Students change status instead.
+//  * Balances are DERIVED from a ledger (charges − payments), never stored, so they cannot drift.
+//  * Fee amounts are SNAPSHOTTED onto each charge, so changing a programme's fee never rewrites history.
+//  * Money uses fixed-point Decimal, never floats.
+//  * Business rules that must never be violated are enforced by the database (unique constraints),
+//    not only by application code.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EnrolmentStatus {
+  ENROLLED
+  DEFERRED
+  WITHDRAWN
+  COMPLETED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  MOBILE_BANKING
+  CARD
+  CASH
+}
+
+model Programme {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  name          String
+  /// Standard tuition per academic year. Copied onto FeeCharge.amount when a fee is assigned.
+  annualFee     Decimal  @db.Decimal(12, 2)
+  durationYears Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  students Student[]
+  modules  Module[]
+}
+
+/// One row per enrolment year. Incremented atomically (INSERT … ON CONFLICT DO UPDATE … RETURNING)
+/// so two admins creating students at the same instant can never receive the same Student ID.
+model StudentIdCounter {
+  year    Int @id
+  lastSeq Int @default(0)
+}
+
+model Student {
+  id              String          @id @default(cuid())
+  /// Human-facing Registry ID, e.g. SMS-2026-0001. Immutable once issued.
+  studentNumber   String          @unique
+  fullName        String
+  email           String          @unique
+  dateOfBirth     DateTime        @db.Date
+  programmeId     String
+  /// Academic session the record relates to, e.g. "2026/27".
+  academicYear    String
+  /// Year of study within the programme (1 … programme.durationYears).
+  yearOfStudy     Int             @default(1)
+  status          EnrolmentStatus @default(ENROLLED)
+  statusChangedAt DateTime        @default(now())
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  programme     Programme      @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  feeCharges    FeeCharge[]
+  payments      Payment[]
+  submissions   Submission[]
+  grades        Grade[]
+  resultRelease ResultRelease?
+
+  @@index([programmeId])
+  @@index([status])
+  @@index([fullName])
+}
+
+/// A fee owed by a student (e.g. tuition for one academic year).
+model FeeCharge {
+  id           String   @id @default(cuid())
+  studentId    String
+  academicYear String
+  description  String
+  /// Snapshot of the programme fee at the time of assignment (may be adjusted, e.g. scholarship).
+  amount       Decimal  @db.Decimal(12, 2)
+  dueDate      DateTime @db.Date
+  createdAt    DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  /// A student cannot be charged tuition twice for the same session.
+  @@unique([studentId, academicYear])
+  @@index([dueDate])
+}
+
+model Payment {
+  id         String        @id @default(cuid())
+  studentId  String
+  amount     Decimal       @db.Decimal(12, 2)
+  paidOn     DateTime      @db.Date
+  /// Bank / gateway reference. Globally unique so the same receipt can never be recorded twice.
+  reference  String        @unique
+  method     PaymentMethod @default(BANK_TRANSFER)
+  note       String?
+  recordedAt DateTime      @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+
+  @@index([studentId])
+}
+
+model Module {
+  id          String @id @default(cuid())
+  code        String @unique
+  title       String
+  programmeId String
+
+  programme   Programme    @relation(fields: [programmeId], references: [id], onDelete: Restrict)
+  assessments Assessment[]
+
+  @@index([programmeId])
+}
+
+model Assessment {
+  id          String    @id @default(cuid())
+  title       String
+  moduleId    String
+  description String?
+  deadline    DateTime  @db.Timestamptz(3)
+  /// Set when staff close the assessment (e.g. marking has started). No further submissions, even late ones.
+  closedAt    DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now())
+
+  module      Module       @relation(fields: [moduleId], references: [id], onDelete: Restrict)
+  submissions Submission[]
+  grades      Grade[]
+
+  @@index([moduleId])
+  @@index([deadline])
+}
+
+model Submission {
+  id           String   @id @default(cuid())
+  studentId    String
+  assessmentId String
+  originalName String
+  storedPath   String
+  mimeType     String
+  sizeBytes    Int
+  /// Server-clock time of the latest (re)submission.
+  submittedAt  DateTime @default(now()) @db.Timestamptz(3)
+  /// Decided once, by the server, at upload time — never recomputed, never client-supplied.
+  isLate       Boolean  @default(false)
+  attempt      Int      @default(1)
+
+  student    Student    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+
+  /// One submission per student per assessment (resubmission replaces it).
+  @@unique([studentId, assessmentId])
+  @@index([assessmentId])
+}
+
+model Grade {
+  id           String   @id @default(cuid())
+  studentId    String
+  assessmentId String
+  /// 0–100 inclusive (also enforced by a CHECK constraint in the migration).
+  mark         Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  student    Student    @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  assessment Assessment @relation(fields: [assessmentId], references: [id], onDelete: Restrict)
+
+  @@unique([studentId, assessmentId])
+  @@index([assessmentId])
+}
+
+/// Per-student release control. No row (or published = false) means results are withheld.
+model ResultRelease {
+  studentId      String    @id
+  published      Boolean   @default(false)
+  publishedAt    DateTime?
+  /// Internal note shown to staff, e.g. "Outstanding tuition" or "Awaiting exam board".
+  withheldReason String?
+  updatedAt      DateTime  @updatedAt
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Restrict)
+}
