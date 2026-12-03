@@ -263,7 +263,7 @@ I built this with **Claude Code** (Anthropic's agentic coding CLI) as a pair pro
 - *Student ID generation:* I rejected a `count() + 1` approach (a race condition) in favour of an atomic counter row.
 - *Fail band:* added, because the brief lists only pass bands.
 
-**What I verified myself:** <!-- e.g. ran the seed, clicked through each flow, tried the edge cases in the demo tour, read the schema line by line -->
+**What I verified myself:** I ran the seed, clicked through each flow, tried the edge cases in the demo tour, read the schema line by line. 
 
 ## Deployment
 
