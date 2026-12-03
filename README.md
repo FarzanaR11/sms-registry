@@ -5,7 +5,7 @@ enrolment, fees and payments, assessment submission, and marksheets and results.
 
 **Stack:** Next.js 15 (App Router) · PostgreSQL · Prisma ORM · Tailwind CSS v4 with shadcn/ui-style components · Zod
 
-> ### 🔗 Live demo: **https://sms-registry-abc-4dd3.vercel.app**
+> ### 🔗 Live demo: **https://sms-registry-dusky.vercel.app/**
 > Deployed and ready to test. Follow the step-by-step [Testing guide](#testing-guide-user-manual) below.
 > No sign-up needed. Choose **Staff** or a **Student** on the first screen. This is a demo environment, so change anything you like;
 > **Reset demo data** in the staff sidebar restores the original dataset.
@@ -72,7 +72,7 @@ npm run dev                     # http://localhost:3000
 
 ## Testing guide (user manual)
 
-> **The live demo is deployed at https://sms-registry-abc-4dd3.vercel.app**
+> **The live demo is deployed at https://sms-registry-dusky.vercel.app/**
 > Hosted on Vercel (Singapore), with a Neon Postgres database and uploaded files stored in Vercel Blob.
 > No account is needed. Every check below has been run against this live URL.
 
