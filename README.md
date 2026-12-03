@@ -249,8 +249,6 @@ curl -b jar 'localhost:3000/api/students?status=ENROLLED&q=rahman'
 
 ## How I used AI
 
-<!-- ✍️ Personalise this section in your own words before submitting. It's 15% of the grade, so be specific and honest. -->
-
 I built this with **Claude Code** (Anthropic's agentic coding CLI) as a pair programmer, and stayed in the loop on every decision.
 
 **How the work was split**
